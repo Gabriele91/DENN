@@ -24,7 +24,7 @@ namespace Denn
 	const size_t Mutation::best_parent_id()      const { return population().best_parent_id(solver().loss_function()->minimize()); }
 	const Individual& Mutation::parent(size_t i) const { return *population().parents()[i]; }
 
-	Random& Mutation::random(size_t i)			         const { return solver().random(i); }
+	Random& Mutation::random(size_t i)			         const { return evolution_method().random(i); }
 	
 	//help, how is the best
 	bool Mutation::loss_function_compare(Scalar left, Scalar right) const       { return  solver().loss_function_compare(left,right);  }

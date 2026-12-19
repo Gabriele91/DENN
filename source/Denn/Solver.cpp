@@ -55,8 +55,11 @@ namespace Denn
 		const size_t max_np = compute_max_np(popdecs); //init current_np();
 		//min size
 		if (!max_np) return false;
+		//total number of individuals (a random engine and a network for each one)
+		size_t total_np = 0;
+		for(auto& desc : popdecs) total_np += desc.m_np;
 		//init random engines
-		for(size_t i=0; i != max_np ;++i)
+		for(size_t i=0; i != total_np ;++i)
 			m_population_random.emplace_back(random().uirand());
 		//conet build mode
 		best.build_type = BuildNetwork::get(*parameters().m_conet_build);
@@ -69,6 +72,23 @@ namespace Denn
 		};
 		//init pop
 		m_population = std::make_shared<Population>(popdecs, attributes, m_start_network);
+		//slots
+		m_subpop_offset.clear();
+		{
+			size_t offset = 0;
+			for (SubPopulation::SPtr subpop : (*m_population))
+			{
+				m_subpop_offset[subpop.get()] = offset;
+				offset += subpop->size();
+			}
+		}
+		//a network for each slot
+		m_eval_networks.clear();
+		for(size_t i=0; i != total_np ;++i)
+		{
+			m_eval_networks.push_back(m_start_network.copy());
+			m_eval_networks.back()->random() = &random(i);
+		}
         //init 
         PromiseList promises;
 		//random init function
@@ -252,11 +272,35 @@ namespace Denn
 	//eval
 	void Solver::loss_function_eval_all()
 	{
+		//n.b. the new evals are written in a buffer and assigned at the end:
+		//the networks of an individual can use the best parents of the other sub populations
+		std::vector< std::vector<Scalar> > evals;
 		for (SubPopulation::SPtr subpop : population()) 
-		for (size_t i = 0; i < subpop->size(); ++i)
+			evals.emplace_back(subpop->size(), loss_function_worst());
+		//eval
+		size_t s = 0;
+		for (SubPopulation::SPtr subpop : population()) 
 		{
-			auto parent = (*subpop)[i].parent();
-			parent->eval() = loss_function_eval(*parent);
+			for (size_t i = 0; i < subpop->size(); ++i)
+			{
+				auto parent = (*subpop)[i].parent();
+				Scalar* out = &evals[s][i];
+				auto task = [this, parent, i, out]() { *out = loss_function_eval(*parent, i); };
+				if (m_thpool) m_promises.push_back(m_thpool->push_task(task));
+				else          task();
+			}
+			++s;
+		}
+		//wait
+		for (auto& promise : m_promises) promise.wait();
+		m_promises.clear();
+		//assign
+		s = 0;
+		for (SubPopulation::SPtr subpop : population()) 
+		{
+			for (size_t i = 0; i < subpop->size(); ++i)
+				subpop->parents()[i]->eval() = evals[s][i];
+			++s;
 		}
 	}
 	void Solver::execute_update_best(bool first)
@@ -284,22 +328,47 @@ namespace Denn
 
 		//revalue the best of the best on the current batch (as in DENN),
 		//otherwise best.eval is a stale value computed on an old batch
-		if (!first && best.network && !*parameters().m_use_validation)
+		const bool use_validation = *parameters().m_use_validation;
+		if (!first && best.network && !use_validation)
 		{
 			best.eval = loss_function_eval(best.network, false);
 		}
-		for (auto network : nets)
+		//read the validation set only once
+		DataSetScalar validation;
+		if (use_validation) m_dataset_loader->read_validation(validation);
+		//eval all networks (in parallel if it is possible)
+		std::vector<Scalar> evals(nets.size());
+		auto eval_task = [&](size_t i)
 		{
-			auto eval = *parameters().m_use_validation
-					   ? validation_function_eval(network, false)
-					   : loss_function_eval(network, false);
+			Scalar eval = use_validation
+						? (*validation_function())(*nets[i], validation, false)
+						: (*loss_function())(*nets[i], current_batch(), false);
+			//safe, nan = worst
+			if (std::isnan(eval)) eval = use_validation ? validation_function_worst() : loss_function_worst();
+			evals[i] = eval;
+		};
+		if (m_thpool && nets.size() > 1)
+		{
+			PromiseList promises;
+			for (size_t i = 0; i != nets.size(); ++i)
+				promises.push_back(m_thpool->push_task([&eval_task, i]() { eval_task(i); }));
+			for (auto& p : promises) p.wait();
+		}
+		else
+		{
+			for (size_t i = 0; i != nets.size(); ++i) eval_task(i);
+		}
+		//select
+		for (size_t i = 0; i != nets.size(); ++i)
+		{
+			const Scalar eval = evals[i];
 			//compare
-			if ((*parameters().m_use_validation && validation_function_compare(eval, best.eval)) 
-			|| (!*parameters().m_use_validation && loss_function_compare(eval, best.eval)) 
+			if ((use_validation && validation_function_compare(eval, best.eval)) 
+			|| (!use_validation && loss_function_compare(eval, best.eval)) 
 			|| first)
 			{
 				best.eval = eval;
-				best.network = network;
+				best.network = nets[i];
 				first = false;
 			}
 		}

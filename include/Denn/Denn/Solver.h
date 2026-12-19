@@ -1,6 +1,7 @@
 #pragma once
 #include <sstream>
 #include <iterator>
+#include <unordered_map>
 #include "Denn/Config.h"
 #include "Denn/Instance.h"
 #include "Denn/Core/Json.h"
@@ -44,6 +45,8 @@ public:
     //random
 	Random& random(size_t i) const;
 	Random& random() const;
+	//global slot of the i-th individual of a sub population (sub population offset + i)
+	size_t global_slot(const SubPopulation& subpop, size_t i) const;
 
     //dataset    
 	const DataSetScalar& current_batch() const;
@@ -115,6 +118,10 @@ protected:
 	//Random engine
 	Random&	m_main_random;
 	mutable RandomList m_population_random;
+	//offset of each sub population in the global slots
+	std::unordered_map<const SubPopulation*, size_t> m_subpop_offset;
+	//a network for each slot (no allocations/locks during the evaluations)
+	mutable std::vector<NeuralNetwork::SPtr> m_eval_networks;
 	//multi threads
 	ThreadPool*	m_thpool;
 	mutable std::mutex  m_mutex;

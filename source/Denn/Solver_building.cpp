@@ -37,16 +37,16 @@ namespace Denn
 	}
 	NeuralNetwork::SPtr Solver::build_neural_network(Individual& ind, size_t thread_id) const 
 	{
-		NeuralNetwork::SPtr newnn = nullptr;
-		{
-			std::lock_guard<std::mutex>  lock(m_mutex);
-			newnn = m_start_network.copy();
-			newnn->random() = &random(thread_id);
-		}
-		//subpop id
-        size_t subpop_id = 0;
+		//the slot of this individual: each slot has its own network and random engine,
+		//so there are no allocations and no locks (n.b. a slot is used by one task at a time)
+		const size_t slot = ind.subpopulation() 
+						  ? global_slot(*ind.subpopulation(), thread_id) 
+						  : thread_id;
+		NeuralNetwork::SPtr newnn = m_eval_networks[slot];
+		Random& slot_random = random(slot);
+		newnn->random() = &slot_random;
+		//index of the individual inside its own sub population (line build)
 		size_t subpop_ind_id = 0;
-		//search id (index of the individual inside its own sub population)
 		if(best.build_type == BuildNetwork::BN_LINE && ind.subpopulation())
 		{
 			const SubPopulation& own = *ind.subpopulation();
@@ -69,7 +69,7 @@ namespace Denn
 			}
 			else
 			{
-				std::lock_guard<std::mutex>  lock(m_mutex);
+				//n.b. during the creation of the sons the parents are not changed, so no lock is needed
 				Individual::SPtr individual = nullptr;
 				switch (best.build_type)
 				{
@@ -81,16 +81,16 @@ namespace Denn
 					break;
 					case BuildNetwork::BN_PBEST:
 						individual = subpop->parents()[
-							subpop->pbest_parent_id(random(thread_id), loss_function()->minimize())
+							subpop->pbest_parent_id(slot_random, loss_function()->minimize())
 						];
 					break;
 					case BuildNetwork::BN_ROULETTE:
 						individual = subpop->parents()[
-							subpop->roulette_wheel_selection_parent_id(random(thread_id), loss_function()->minimize())
+							subpop->roulette_wheel_selection_parent_id(slot_random, loss_function()->minimize())
 						];
 					break;
 					case BuildNetwork::BN_RANDOM:
-						individual = subpop->parents()[random().index_rand(subpop->size())];
+						individual = subpop->parents()[slot_random.index_rand(subpop->size())];
 					break;
 					case BuildNetwork::BN_LINE:
 						individual = subpop->parents()[std::min(subpop_ind_id, subpop->size()-1)];
@@ -98,7 +98,6 @@ namespace Denn
 				}
 				individual->copy_to(*newnn);
 			}
-			++subpop_id;
 		}
 		return newnn;
 	}

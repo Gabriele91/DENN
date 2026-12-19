@@ -24,18 +24,18 @@ namespace Denn
 			//do rand
 			rand_deck.reset();
 			//do cross + mutation
-			auto nn_a = parent(rand_deck.get_random_id(id_target));
-			auto nn_b = parent(rand_deck.get_random_id(id_target));
-			auto nn_c = parent(rand_deck.get_random_id(id_target));
+			const Individual& nn_a = parent(rand_deck.get_random_id(id_target));
+			const Individual& nn_b = parent(rand_deck.get_random_id(id_target));
+			const Individual& nn_c = parent(rand_deck.get_random_id(id_target));
 			//parameters
 			Scalar p = std::abs(nn_a.eval()) + std::abs(nn_b.eval()) + std::abs(nn_c.eval());
 			Scalar p_a = nn_a.eval() / p;
 			Scalar p_b = nn_b.eval()/ p;
 			Scalar p_c = nn_c.eval() / p;
 			//mutation
-			auto x_a = nn_a.array();
-			auto x_b = nn_b.array();
-			auto x_c = nn_c.array();
+			const ColArray& x_a = nn_a.array();
+			const ColArray& x_b = nn_b.array();
+			const ColArray& x_c = nn_c.array();
 			output.array() = (x_a + x_b + x_c) / Scalar(3) + (p_b -p_a) * (x_a - x_b) + (p_c - p_b) * (x_b - x_c) + (p_a - p_c) * (x_c - x_a);
 			output.array() = output.array().unaryExpr(solver().clamp_function());
         }

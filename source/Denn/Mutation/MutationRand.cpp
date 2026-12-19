@@ -21,12 +21,16 @@ namespace Denn
 			auto& rand_deck = random(id_target).deck();
 			//set population size in deck
 			rand_deck.reinit(population().size());
-			rand_deck.reset();
-			//
-			auto& x_a = parent(rand_deck.get_random_id(id_target)).array();
-			auto& x_b = parent(rand_deck.get_random_id(id_target)).array();
-			auto& x_c = parent(rand_deck.get_random_id(id_target)).array();
-			output.array() = (x_a + (x_b - x_c) * output.f()).unaryExpr(solver().clamp_function());
+			//as in DENN: new random individuals for each matrix of the network
+			for(const auto& seg : population().segments())
+			{
+				rand_deck.reset();
+				const size_t o = seg.m_offset, n = seg.m_size;
+				const ColArray& x_a = parent(rand_deck.get_random_id(id_target)).array();
+				const ColArray& x_b = parent(rand_deck.get_random_id(id_target)).array();
+				const ColArray& x_c = parent(rand_deck.get_random_id(id_target)).array();
+				output.array().segment(o,n) = (x_a.segment(o,n) + (x_b.segment(o,n) - x_c.segment(o,n)) * output.f()).unaryExpr(solver().clamp_function());
+			}
 		}
 	};
 	REGISTERED_MUTATION(RandOne, "rand/1")
@@ -47,14 +51,18 @@ namespace Denn
 			auto& rand_deck = random(id_target).deck();
 			//set population size in deck
 			rand_deck.reinit(population().size());
-			rand_deck.reset();
-			//
-			auto& x_a = parent(rand_deck.get_random_id(id_target)).array();
-			auto& x_b = parent(rand_deck.get_random_id(id_target)).array();
-			auto& x_c = parent(rand_deck.get_random_id(id_target)).array();
-			auto& x_d = parent(rand_deck.get_random_id(id_target)).array();
-			auto& x_e = parent(rand_deck.get_random_id(id_target)).array();
-			output.array()  = (x_a + ((x_b - x_c) + (x_d - x_e)) * output.f()).unaryExpr(solver().clamp_function());
+			//as in DENN: new random individuals for each matrix of the network
+			for(const auto& seg : population().segments())
+			{
+				rand_deck.reset();
+				const size_t o = seg.m_offset, n = seg.m_size;
+				const ColArray& x_a = parent(rand_deck.get_random_id(id_target)).array();
+				const ColArray& x_b = parent(rand_deck.get_random_id(id_target)).array();
+				const ColArray& x_c = parent(rand_deck.get_random_id(id_target)).array();
+				const ColArray& x_d = parent(rand_deck.get_random_id(id_target)).array();
+				const ColArray& x_e = parent(rand_deck.get_random_id(id_target)).array();
+				output.array().segment(o,n) = (x_a.segment(o,n) + ((x_b.segment(o,n) - x_c.segment(o,n)) + (x_d.segment(o,n) - x_e.segment(o,n))) * output.f()).unaryExpr(solver().clamp_function());
+			}
 		}
 	};
 	REGISTERED_MUTATION(RandTwo, "rand/2")

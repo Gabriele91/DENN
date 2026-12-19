@@ -22,7 +22,7 @@ namespace Denn
 	const size_t Crossover::best_parent_id()      const { return population().best_parent_id(solver().loss_function()->minimize()); }
 	const Individual& Crossover::parent(size_t i) const { return *population().parents()[i]; }
 
-	Random& Crossover::random(size_t i)			         const { return solver().random(i); }
+	Random& Crossover::random(size_t i)			         const { return evolution_method().random(i); }
 	
 	//help, how is the best
 	bool Crossover::loss_function_compare(Scalar left, Scalar right) const       { return  solver().loss_function_compare(left,right);  }

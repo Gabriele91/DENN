@@ -160,10 +160,8 @@ namespace Denn
 		for(auto pair : *map())
 		{
 			//data
-			auto data = nn[pair.first][pair.second].array();
-			//data = array().block(id,0,data.size(),1).array();
-			for(int i=0; i < data.size(); ++i) 
-				data(i) = m_weights(offset+i);
+			auto data = nn[pair.first][pair.second];
+			std::copy_n(m_weights.data() + offset, data.size(), data.data());
 			offset += data.size();
 		}
 	}
@@ -178,9 +176,8 @@ namespace Denn
 		for(auto pair : *map())
 		{
 			//data
-			auto data = nn[pair.first][pair.second].array();
-			for(int i=0; i < data.size(); ++i) 
-				m_weights(offset+i) = data(i);
+			auto data = nn[pair.first][pair.second];
+			std::copy_n(data.data(), data.size(), m_weights.data() + offset);
 			offset += data.size();
 		}
 	}

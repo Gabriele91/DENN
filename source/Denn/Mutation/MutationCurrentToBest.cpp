@@ -26,11 +26,17 @@ namespace Denn
 			//id best
 			size_t id_best = population().best_parent_id();
 			//alias
-			auto& w_target = parent(id_target).array();
-			auto& w_best   = parent(id_best).array();
-			auto& x_a 	   = parent(rand_deck.get_random_id(id_best)).array();
-			auto& x_b 	   = parent(rand_deck.get_random_id(id_best)).array();
-			output.array()= ( w_target + ((w_best - w_target) + (x_a - x_b)) * output.f() ).unaryExpr(solver().clamp_function());
+			const ColArray& w_target = parent(id_target).array();
+			const ColArray& w_best   = parent(id_best).array();
+			//as in DENN: new random individuals for each matrix of the network
+			for(const auto& seg : population().segments())
+			{
+				rand_deck.reset();
+				const size_t o = seg.m_offset, n = seg.m_size;
+				const ColArray& x_a = parent(rand_deck.get_random_id(id_target)).array();
+				const ColArray& x_b = parent(rand_deck.get_random_id(id_target)).array();
+				output.array().segment(o,n) = ( w_target.segment(o,n) + ((w_best.segment(o,n) - w_target.segment(o,n)) + (x_a.segment(o,n) - x_b.segment(o,n))) * output.f() ).unaryExpr(solver().clamp_function());
+			}
 		}
 
 	};

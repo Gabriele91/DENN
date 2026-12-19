@@ -41,7 +41,7 @@ namespace Denn
 	const size_t EvolutionMethod::best_parent_id()      const { return population().best_parent_id(solver().loss_function()->minimize()); }
 
 	Random& EvolutionMethod::random()		  const { return solver().random(); }
-	Random& EvolutionMethod::random(size_t i) const { return solver().random(i); }
+	Random& EvolutionMethod::random(size_t i) const { return solver().random(solver().global_slot(population(), i)); }
 
 	//help, how is the best
 	bool EvolutionMethod::loss_function_compare(Scalar left, Scalar right) const       { return  solver().loss_function_compare(left,right);  }

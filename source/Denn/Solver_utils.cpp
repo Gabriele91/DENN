@@ -11,6 +11,11 @@ namespace Denn
 	const Solver::ClampFunction& Solver::clamp_function() const{ return m_clamp_function;  }
 	Random& Solver::random(size_t i) const{ return m_population_random[i]; }
 	Random& Solver::random() const{ return m_main_random; }
+	size_t Solver::global_slot(const SubPopulation& subpop, size_t i) const
+	{
+		auto it = m_subpop_offset.find(&subpop);
+		return (it != m_subpop_offset.end() ? it->second : 0) + i;
+	}
 
 	const DataSetScalar& Solver::current_batch() const{ return m_dataset_batch.last_batch(); }
 	const DataSetLoader* Solver::get_datase_loader() const{ return m_dataset_loader; }

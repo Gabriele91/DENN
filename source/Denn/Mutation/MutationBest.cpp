@@ -24,11 +24,16 @@ namespace Denn
 			rand_deck.reset();
 			//id best
 			size_t id_best = best_parent_id();
-			//
-			auto& x_best    = parent(id_best).array();
-			auto& x_a       = parent(rand_deck.get_random_id(id_best)).array();
-			auto& x_b       = parent(rand_deck.get_random_id(id_best)).array();
-			output.array() = (x_best + (x_a - x_b) * output.f()).unaryExpr(solver().clamp_function());
+			const ColArray& x_best = parent(id_best).array();
+			//as in DENN: new random individuals for each matrix of the network
+			for(const auto& seg : population().segments())
+			{
+				rand_deck.reset();
+				const size_t o = seg.m_offset, n = seg.m_size;
+				const ColArray& x_a = parent(rand_deck.get_random_id(id_best)).array();
+				const ColArray& x_b = parent(rand_deck.get_random_id(id_best)).array();
+				output.array().segment(o,n) = (x_best.segment(o,n) + (x_a.segment(o,n) - x_b.segment(o,n)) * output.f()).unaryExpr(solver().clamp_function());
+			}
 		}
 	};
 	REGISTERED_MUTATION(BestOne, "best/1")
@@ -53,13 +58,18 @@ namespace Denn
 			rand_deck.reset();
 			//id best
 			size_t id_best = best_parent_id();
-			//
-			auto& x_best = parent(id_best).array();
-			auto& x_a    = parent(rand_deck.get_random_id(id_best)).array();
-			auto& x_b    = parent(rand_deck.get_random_id(id_best)).array();
-			auto& x_c    = parent(rand_deck.get_random_id(id_best)).array();
-			auto& x_d    = parent(rand_deck.get_random_id(id_best)).array();
-			output.array() = (x_best + ((x_a - x_b) + (x_c - x_d)) * output.f()).unaryExpr(solver().clamp_function());
+			const ColArray& x_best = parent(id_best).array();
+			//as in DENN: new random individuals for each matrix of the network
+			for(const auto& seg : population().segments())
+			{
+				rand_deck.reset();
+				const size_t o = seg.m_offset, n = seg.m_size;
+				const ColArray& x_a = parent(rand_deck.get_random_id(id_best)).array();
+				const ColArray& x_b = parent(rand_deck.get_random_id(id_best)).array();
+				const ColArray& x_c = parent(rand_deck.get_random_id(id_best)).array();
+				const ColArray& x_d = parent(rand_deck.get_random_id(id_best)).array();
+				output.array().segment(o,n) = (x_best.segment(o,n) + ((x_a.segment(o,n) - x_b.segment(o,n)) + (x_c.segment(o,n) - x_d.segment(o,n))) * output.f()).unaryExpr(solver().clamp_function());
+			}
 		}
 	};
 	REGISTERED_MUTATION(BestTwo, "best/2")
