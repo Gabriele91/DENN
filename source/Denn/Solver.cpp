@@ -36,6 +36,8 @@ namespace Denn
 		m_main_random.reinit(*parameters().m_seed);
 		//selection type
 		m_selection = SelectionType::get(*parameters().m_selection_type);
+		//coevolution update mode
+		m_update = UpdateNetwork::get(*parameters().m_conet_update);
 		//gen clamp functions
 		m_clamp_function = gen_clamp_func();
 		//clear random engines
@@ -50,6 +52,7 @@ namespace Denn
 		case SplitNetwork::SN_MATRIX: popdecs = matrix_sub_population(); break;
 		case SplitNetwork::SN_LAYER: popdecs = layer_sub_population(); break;
 		case SplitNetwork::SN_ONE: popdecs = one_sub_population(); break;
+		case SplitNetwork::SN_NEURON: popdecs = neuron_sub_population(); break;
 		}
 		//get np
 		const size_t max_np = compute_max_np(popdecs); //init current_np();
@@ -134,6 +137,9 @@ namespace Denn
 		    //reset method
 		    m_e_methods.back()->start();
         }
+		//coevolution context
+		m_best_version.assign(population().size(), 0);
+		m_context_seen.assign(population().size(), 0);
 		//true
 		return true;
 	}	
@@ -204,44 +210,21 @@ namespace Denn
 	}
 	void Solver::execute_pass()
 	{
-		#if 0
-		//it ev
-		auto it_emethod = m_e_methods.begin();
-		//execute
-		for (SubPopulation::SPtr subpop : population())           
-		{
-			//ref
-			EvolutionMethod* emethod = (*it_emethod).get();
-			//start
-			emethod->start_a_subgen_pass();
-			//alloc promises
-			m_promises.resize(subpop->size());
-			//subpop
-			for (size_t i = 0; i < subpop->size(); ++i)
-			{
-				m_promises[i] = m_thpool->push_task([emethod, i, subpop]()
-				{
-					emethod->create_a_individual(i, *(*subpop)[i].son());
-				});
-			}
-			//wait
-			for (auto& promise : m_promises) promise.wait();
-			//swap
-			emethod->selection();		
-			emethod->end_a_subgen_pass();
-			//next
-			++it_emethod;
-		}
-		#else 	
+		if (m_update == UpdateNetwork::UN_SEQ && population().size() > 1) execute_pass_seq();
+		else                                                                execute_pass_sync();
+	}
+	//all the sub populations create the sons against the bests of the previous generation
+	void Solver::execute_pass_sync()
+	{
 		//start
 		for(auto emethod : m_e_methods)
 			emethod->start_a_subgen_pass();
 		//step
-		for (int i = 0; i < population().size(); ++i)    
+		for (size_t s = 0; s < population().size(); ++s)    
 		{
 			//ref
-			EvolutionMethod* emethod = m_e_methods[i].get();
-			SubPopulation* subpop = population()[i].get();
+			EvolutionMethod* emethod = m_e_methods[s].get();
+			SubPopulation* subpop = population()[s].get();
 			//subpop
 			for (size_t i = 0; i < subpop->size(); ++i)
 			{
@@ -267,7 +250,73 @@ namespace Denn
 			emethod->selection();		
 			emethod->end_a_subgen_pass();
 		}
-		#endif
+	}
+	//context of a sub population: the versions of the bests of the other sub populations
+	size_t Solver::context_of(size_t subpop_id) const
+	{
+		size_t context = 0;
+		for (size_t s = 0; s < m_best_version.size(); ++s)
+			if (s != subpop_id) context += m_best_version[s];
+		return context;
+	}
+	//evaluate again the parents of a sub population against the current bests of the others
+	void Solver::reeval_sub_population(size_t subpop_id)
+	{
+		SubPopulation* subpop = population()[subpop_id].get();
+		for (size_t i = 0; i < subpop->size(); ++i)
+		{
+			auto parent = (*subpop)[i].parent();
+			auto task = [this, parent, i]() { parent->eval() = loss_function_eval(*parent, i); };
+			if (m_thpool) m_promises.push_back(m_thpool->push_task(task));
+			else          task();
+		}
+		for (auto& promise : m_promises) promise.wait();
+		m_promises.clear();
+		m_context_seen[subpop_id] = context_of(subpop_id);
+	}
+	//one sub population at time: parents and sons are always compared in the same context,
+	//and each sub population sees the bests already updated in this generation
+	void Solver::execute_pass_seq()
+	{
+		const bool minimize = loss_function()->minimize();
+		for (size_t s = 0; s < population().size(); ++s)    
+		{
+			//ref
+			EvolutionMethod* emethod = m_e_methods[s].get();
+			SubPopulation* subpop = population()[s].get();
+			//best before
+			const size_t best_id   = subpop->best_parent_id(minimize);
+			const Scalar best_eval = subpop->parents()[best_id]->eval();
+			//the bests of the others are changed: the evals of the parents are old
+			if (m_context_seen[s] != context_of(s)) reeval_sub_population(s);
+			//start
+			emethod->start_a_subgen_pass();
+			//sons
+			for (size_t i = 0; i < subpop->size(); ++i)
+			{
+				if (m_thpool)
+				{
+					m_promises.push_back(m_thpool->push_task([emethod, i, subpop]()
+					{
+						emethod->create_a_individual(i, *(*subpop)[i].son());
+					}));
+				}
+				else
+				{
+					emethod->create_a_individual(i, *(*subpop)[i].son());
+				}
+			}
+			//wait
+			for (auto& promise : m_promises) promise.wait();
+			m_promises.clear();
+			//selection
+			emethod->selection();		
+			emethod->end_a_subgen_pass();
+			//best after
+			const size_t new_best_id = subpop->best_parent_id(minimize);
+			if (new_best_id != best_id || subpop->parents()[new_best_id]->eval() != best_eval)
+				++m_best_version[s];
+		}
 	}
 	//eval
 	void Solver::loss_function_eval_all()
@@ -294,12 +343,21 @@ namespace Denn
 		//wait
 		for (auto& promise : m_promises) promise.wait();
 		m_promises.clear();
+		//all the parents are evaluated against the same bests (the current ones)
+		const bool minimize = loss_function()->minimize();
+		std::vector<size_t> old_best_id;
+		for (SubPopulation::SPtr subpop : population()) 
+			old_best_id.push_back(subpop->best_parent_id(minimize));
+		for (size_t c = 0; c < population().size(); ++c) 
+			m_context_seen[c] = context_of(c);
 		//assign
 		s = 0;
 		for (SubPopulation::SPtr subpop : population()) 
 		{
 			for (size_t i = 0; i < subpop->size(); ++i)
 				subpop->parents()[i]->eval() = evals[s][i];
+			//a new best changes the context of the others
+			if (subpop->best_parent_id(minimize) != old_best_id[s]) ++m_best_version[s];
 			++s;
 		}
 	}

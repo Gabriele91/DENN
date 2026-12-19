@@ -15,12 +15,13 @@ public:
 		SN_ONE,
 		SN_LAYER,
 		SN_MATRIX,
+		SN_NEURON,
 		SN_SIZE
 	};
 
 	static std::vector<std::string> list_of_splitters()
 	{
-		return { "one", "layer", "matrix" };
+		return { "one", "layer", "matrix", "neuron" };
 	}
 
 	static std::string names_of_splitters(const std::string& sep = ", ")
@@ -49,6 +50,45 @@ public:
 			++i;
 		}
 		return SN_SIZE;
+	}
+};
+
+// CoEV: how the sub populations are updated in a generation
+// sync: all the sub populations create the sons in parallel against the bests of the previous generation
+// seq : one sub population at time (round robin), each one sees the bests already updated in this generation
+//       and its parents are re-evaluated when the bests of the other sub populations are changed
+class UpdateNetwork
+{
+public:
+	enum Value
+	{
+		UN_SYNC,
+		UN_SEQ,
+		UN_SIZE
+	};
+
+	static std::vector<std::string> list_of_updaters()
+	{
+		return { "sync", "seq" };
+	}
+
+	static bool exists(const std::string& value)
+	{
+		for(auto& type : list_of_updaters()) 
+			if(type == value)
+				return true;
+		return false;
+	}
+
+	static Value get(const std::string& value)
+	{
+		int i=0;
+		for(auto& type : list_of_updaters()) 
+		{
+			if(type == value) return Value(i);
+			++i;
+		}
+		return UN_SIZE;
 	}
 };
 

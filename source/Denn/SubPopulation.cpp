@@ -120,7 +120,7 @@ namespace Denn
 		size_t offset = 0;
 		for(auto pair : m_map)
 		{
-			size_t size = nnet[pair.first][pair.second].size();
+			size_t size = pair.block_size(nnet);
 			m_segments.push_back(Segment{ offset, size });
 			offset += size;
 		}

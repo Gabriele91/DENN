@@ -38,7 +38,7 @@ namespace Denn
 	{
 		//size
 		size_t array_size = 0;
-		for(auto pair : *map()) array_size += nn[pair.first][pair.second].size();
+		for(auto pair : *map()) array_size += pair.block_size(nn);
 		//init
 		m_weights.resize(array_size);
 		//copy all
@@ -50,7 +50,7 @@ namespace Denn
 	{
 		//size
 		size_t array_size = 0;
-		for(auto pair : *map()) array_size += nn[pair.first][pair.second].size();
+		for(auto pair : *map()) array_size += pair.block_size(nn);
 		//init
 		m_weights.resize(array_size);
 		//copy all
@@ -161,8 +161,9 @@ namespace Denn
 		{
 			//data
 			auto data = nn[pair.first][pair.second];
-			std::copy_n(m_weights.data() + offset, data.size(), data.data());
-			offset += data.size();
+			const size_t size = pair.block_size(nn);
+			std::copy_n(m_weights.data() + offset, size, data.data() + pair.offset);
+			offset += size;
 		}
 	}
 
@@ -177,8 +178,9 @@ namespace Denn
 		{
 			//data
 			auto data = nn[pair.first][pair.second];
-			std::copy_n(data.data(), data.size(), m_weights.data() + offset);
-			offset += data.size();
+			const size_t size = pair.block_size(nn);
+			std::copy_n(data.data() + pair.offset, size, m_weights.data() + offset);
+			offset += size;
 		}
 	}
 }

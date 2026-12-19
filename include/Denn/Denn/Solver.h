@@ -91,6 +91,11 @@ protected:
 	void execute_a_sub_pass(size_t pass, size_t sub_pass);
 	void execute_update_best(bool first=false);
 	void execute_pass();
+	void execute_pass_sync();
+	void execute_pass_seq();
+	//coevolution context (seq update)
+	size_t context_of(size_t subpop_id) const;
+	void   reeval_sub_population(size_t subpop_id);
 	//statistics
 	void execute_statistics(size_t pass, size_t sub_pass);
 	//load next batch
@@ -102,6 +107,7 @@ protected:
 	PopulationDescription one_sub_population();
 	PopulationDescription layer_sub_population();
 	PopulationDescription matrix_sub_population();
+	PopulationDescription neuron_sub_population();
 	//build network
 	NeuralNetwork::SPtr build_neural() const;
 	NeuralNetwork::SPtr build_neural_network(Individual &i, size_t thread_id = 0) const;
@@ -131,6 +137,11 @@ protected:
     Population::SPtr m_population;
 	ClampFunction m_clamp_function;
 	SelectionType::Value m_selection;
+	UpdateNetwork::Value m_update;
+	//coevolution context: version of the best of each sub population, and for each sub population
+	//the context (versions of the bests of the others) used to evaluate its parents
+	std::vector<size_t> m_best_version;
+	std::vector<size_t> m_context_seen;
     //eval
 	Evaluation::SPtr m_loss_function;
 	Evaluation::SPtr m_validation_function;

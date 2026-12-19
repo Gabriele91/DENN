@@ -106,6 +106,20 @@ namespace Denn
             , { "string", GlobalSelectionNetwork::list_of_global_selectors() }
         },
         ParameterInfo {
+            m_conet_update, "How to update the sub populations in a generation (sync or seq)", { "-cunet" },
+            [this](Arguments& args) -> bool  
+            { 
+                std::string str_m_type = args.get_string();
+                //all lower case
+                std::transform(str_m_type.begin(),str_m_type.end(), str_m_type.begin(), ::tolower);
+                //save
+				m_conet_update = str_m_type;
+                //ok 
+                return UpdateNetwork::exists(*m_conet_update);
+            }
+            , { "string", UpdateNetwork::list_of_updaters() }
+        },
+        ParameterInfo {
             m_batch_size, "Batch size", { "-b" },
             [this](Arguments& args) -> bool  
             { 

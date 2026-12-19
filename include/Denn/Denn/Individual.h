@@ -10,8 +10,20 @@ namespace Denn
 	//description of layout of a individual
 	struct IndividualMap
 	{
-		//list
-		using IndexPair =  std::pair< size_t, size_t > ;
+		//an entry: layer (first), matrix (second) and, optionally, a contiguous 
+		//block of the matrix [offset, offset+size) (size == 0 -> all the matrix)
+		struct IndexPair
+		{
+			size_t first { 0 };
+			size_t second{ 0 };
+			size_t offset{ 0 };
+			size_t size  { 0 };
+			//size of the block
+			size_t block_size(const NeuralNetwork& nn) const 
+			{ 
+				return size ? size : size_t(nn[first][second].size()); 
+			}
+		};
 		using IndexPairList = std::vector< IndexPair >;  
 		using Iterator = std::vector< IndexPair >::iterator;  
 		using CIterator = std::vector< IndexPair >::const_iterator;  
