@@ -14,26 +14,30 @@ namespace Denn
 			Individual& output
 		)
 		{
-			//elements
-			auto w_target = parent(id_target).array();
-			auto w_mutant = output.array();
-			//random i
-			size_t e_rand = random(id_target).index_rand(w_target.size());
-			size_t e_start = random(id_target).index_rand(w_target.size());
-			//event
-			bool copy_event = false;
-			//CROSS
-			for (decltype(w_target.size()) e = 0; e != w_target.size(); ++e)
+			//elements (n.b. references: array() returns a ColArray&, 'auto' would make a copy)
+			const ColArray& w_target = parent(id_target).array();
+			ColArray& w_mutant = output.array();
+			//as in DENN: for each matrix of the network
+			for(const auto& seg : population().segments())
 			{
-				//id circ
-				size_t e_circ = (e_start + e) % w_target.size();
-				//crossover
-				//!(RandomIndices::random() < cr || e_rand == e)
-				copy_event |= (e_rand != e_circ && output.cr() <= random(id_target).uniform());
-				//copy all vector
-				if (copy_event)
+				//random i
+				size_t e_rand = random(id_target).index_rand(seg.m_size);
+				size_t e_start = random(id_target).index_rand(seg.m_size);
+				//event
+				bool copy_event = false;
+				//CROSS
+				for (size_t e = 0; e != seg.m_size; ++e)
 				{
-					w_mutant(e_circ) = w_target(e_circ);
+					//id circ
+					size_t e_circ = (e_start + e) % seg.m_size;
+					//crossover
+					//!(RandomIndices::random() < cr || e_rand == e)
+					copy_event |= (e_rand != e_circ && output.cr() <= random(id_target).uniform());
+					//copy all vector
+					if (copy_event)
+					{
+						w_mutant(seg.m_offset + e_circ) = w_target(seg.m_offset + e_circ);
+					}
 				}
 			}
 		}

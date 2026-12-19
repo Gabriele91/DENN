@@ -1,4 +1,5 @@
 #include "Denn/NeuralNetwork/NeuralNetwork.h"
+#include "Denn/Utilities/Math.h"
 
 namespace Denn
 {	
@@ -18,6 +19,8 @@ namespace Denn
 		for (size_t i = 0; i != size(); ++i)
 		{
 			copy->m_layers.push_back((*this)[i].copy());
+			//the layer has to point to its new network (dropout uses network()->random())
+			copy->m_layers.back()->network() = copy.get();
 		}
 		return copy;
 	}
@@ -125,11 +128,13 @@ namespace Denn
 			// L = -y * log(phat) - (1 - y) * log(1 - phat)
 			// in = phat
 			// d(L) / d(in)= -y / phat + (1 - y) / (1 - phat), y is either 0 or 1
+			const Scalar eps = SCALAR_EPS;
 			const Matrix& pred = last_layer->ff_output();
 			const int nobs = pred.cols();
 			const int nclass = pred.rows();
 			eval.resize(nclass, nobs);
-			eval = (target.array() < Scalar(0.5)).select((Scalar(1) - pred.array()).cwiseInverse(), -pred.cwiseInverse());
+			auto pclamp = pred.array().unaryExpr([eps](Scalar p) -> Scalar { return clamp<Scalar>(p, eps, Scalar(1) - eps); });
+			eval = ((target.array() < Scalar(0.5)).select((Scalar(1) - pclamp).cwiseInverse(), -pclamp.cwiseInverse()) / Scalar(nobs)).matrix();
 		}
 		break;
 		}

@@ -46,7 +46,7 @@ namespace Denn
 		CurrentToPBest(const EvolutionMethod& emethod) : Mutation(emethod) 
 		{ 
 			//Get archive
-			if(evolution_method().get_context_data().get_type() == static_variant_type<Population>())
+			if(evolution_method().get_context_data().get_type() == static_variant_type<IndividualList>())
 			{
 				m_archive = evolution_method().get_context_data().get_ptr<IndividualList>();
 			}
@@ -69,27 +69,38 @@ namespace Denn
 			//best (n.b. sort population from best to worst)
 			size_t range_best = size_t(output.p() * Scalar(current_np()));
 			size_t id_best    = range_best ? random(id_target).index_rand(range_best) : size_t(0);
-			//id a
-			size_t id_a = rand_deck.get_random_id(id_target);
-			//from_archive ? archive[r2] : father(r2);
-			auto& w_target = parent(id_target).array();
-			auto& w_best   = parent(id_best).array();
-			auto& x_a 	   = parent(id_a).array();
-			//b from archive (JADE/SHADE)
-			if(m_archive)
+			//alias
+			const ColArray& w_target = parent(id_target).array();
+			const ColArray& w_best   = parent(id_best).array();
+			ColArray& w_final = output.array();
+			//as in DENN: new random individuals for each matrix of the network
+			for(const auto& seg : population().segments())
 			{
-				size_t rand_b = random(id_target).index_rand(m_archive->size() + population().size() - 2);
-				auto x_b = rand_b < m_archive->size()
-						  ? archive(rand_b).array() 
-						  : parent(rand_deck.get_random_id(id_target)).array();
-				output.array() = ( w_target + ((w_best - w_target) + (x_a - x_b)) * output.f() ).unaryExpr(solver().clamp_function());
+				//do rand
+				rand_deck.reset();
+				//a
+				const ColArray& x_a = parent(rand_deck.get_random_id(id_target)).array();
+				//b from archive (JADE/SHADE) or population
+				const ColArray* x_b = nullptr;
+				if(m_archive)
+				{
+					size_t rand_b = random(id_target).index_rand(m_archive->size() + population().size() - 2);
+					x_b = rand_b < m_archive->size() 
+						? &archive(rand_b).array() 
+						: &parent(rand_deck.get_random_id(id_target)).array();
+				}
+				else 
+				{
+					x_b = &parent(rand_deck.get_random_id(id_target)).array();
+				}
+				//mutation
+				const size_t o = seg.m_offset, n = seg.m_size;
+				w_final.segment(o,n) = 
+				( 
+					w_target.segment(o,n) 
+				+ ((w_best.segment(o,n) - w_target.segment(o,n)) + (x_a.segment(o,n) - x_b->segment(o,n))) * output.f() 
+				).unaryExpr(solver().clamp_function());
 			}
-			else 
-			{
-				auto x_b = parent(rand_deck.get_random_id(id_best)).array();
-				output.array() = ( w_target + ((w_best - w_target) + (x_a - x_b)) * output.f() ).unaryExpr(solver().clamp_function());
-			}
-	
 		}
 
 	protected:

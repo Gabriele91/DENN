@@ -26,6 +26,7 @@ namespace Denn
 					individual = subpop->parents()[
 						subpop->roulette_wheel_selection_parent_id(random(), loss_function()->minimize())
 					];
+				break;
 				case BuildNetwork::BN_RANDOM:
 					individual = subpop->parents()[random().index_rand(subpop->size())];
 				break;
@@ -45,20 +46,15 @@ namespace Denn
 		//subpop id
         size_t subpop_id = 0;
 		size_t subpop_ind_id = 0;
-		//search id
-		if(best.build_type == BuildNetwork::BN_RANDOM)
+		//search id (index of the individual inside its own sub population)
+		if(best.build_type == BuildNetwork::BN_LINE && ind.subpopulation())
 		{
-			for(auto subpop : population())
-			for(size_t i = 0 ; i < subpop->size(); ++i)
+			const SubPopulation& own = *ind.subpopulation();
+			for(size_t i = 0 ; i < own.size(); ++i)
 			{
-				if(ind.get_ptr() == subpop->parents()[i])
+				if(&ind == own.parents()[i].get() || &ind == own.sons()[i].get())
 				{
-					subpop_ind_id = subpop_id;
-					break;
-				}
-				else if(ind.get_ptr() == subpop->sons()[i])
-				{
-					subpop_ind_id = subpop_id;
+					subpop_ind_id = i;
 					break;
 				}
 			}
@@ -97,7 +93,7 @@ namespace Denn
 						individual = subpop->parents()[random().index_rand(subpop->size())];
 					break;
 					case BuildNetwork::BN_LINE:
-						individual = subpop->parents()[subpop_ind_id];
+						individual = subpop->parents()[std::min(subpop_ind_id, subpop->size()-1)];
 					break;
 				}
 				individual->copy_to(*newnn);

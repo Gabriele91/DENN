@@ -8,11 +8,11 @@ namespace Denn
 	, m_index(it.m_index) 
 	{}
 	SubPopulation::Iterator::Iterator(SubPopulation& sub_population, size_t index)
-	: m_sub_population((SubPopulation*)&m_sub_population)
+	: m_sub_population((SubPopulation*)&sub_population)
 	, m_index(index) 
 	{}
 	SubPopulation::Iterator::Iterator(const SubPopulation& sub_population, size_t index)
-	: m_sub_population((SubPopulation*)&m_sub_population)
+	: m_sub_population((SubPopulation*)&sub_population)
 	, m_index(index) 
 	{}
 
@@ -55,6 +55,7 @@ namespace Denn
 	)
 	: m_map(map)
 	{ 
+		build_segments(nnet);
 		for(size_t n = 0; n != np; ++n)
 		{
 			m_parents.push_back(std::make_shared<Individual>(this, nnet));
@@ -72,6 +73,7 @@ namespace Denn
 	)
 	: m_map(map)
 	{ 
+		build_segments(nnet);
 		for(size_t n = 0; n != np; ++n)
 		{
 			m_parents.push_back(std::make_shared<Individual>(this, attrs, nnet));
@@ -107,6 +109,21 @@ namespace Denn
 	const IndividualMap& SubPopulation::map()  const 
 	{ 
 		return m_map; 
+	}
+	const std::vector<SubPopulation::Segment>& SubPopulation::segments() const
+	{
+		return m_segments;
+	}
+	void SubPopulation::build_segments(const NeuralNetwork& nnet)
+	{
+		m_segments.clear();
+		size_t offset = 0;
+		for(auto pair : m_map)
+		{
+			size_t size = nnet[pair.first][pair.second].size();
+			m_segments.push_back(Segment{ offset, size });
+			offset += size;
+		}
 	}
 	
 	//vector operator
@@ -243,8 +260,8 @@ namespace Denn
 			// locate the random value based on the weights
 			for (size_t i = 0; i != size(); ++i)
 			{		
-				value += max-m_sons[i]->eval();		
-				if(value > 0) return i;
+				value -= max-m_sons[i]->eval();		
+				if(value < 0) return i;
 			}
 		}
 		else 
@@ -264,16 +281,28 @@ namespace Denn
 		return size()-1;
 	}
 
-	//pbest
-	size_t SubPopulation::pbest_parent_id(Random& random,bool minimize, Scalar prob)
+	//pbest (n.b. it does not sort the population: it is called by more threads at the same time)
+	static size_t pbest_id(const IndividualList& list, Random& random, bool minimize, Scalar prob)
 	{
-		sort(minimize);
-		return size_t(random.uniform(size() * prob));
+		if(!list.size()) return 0;
+		//size of the range of the bests
+		size_t range = std::max<size_t>(1, std::min<size_t>(list.size(), size_t(list.size() * prob)));
+		//sort the indexs
+		std::vector<size_t> ids(list.size());
+		for(size_t i = 0; i != ids.size(); ++i) ids[i] = i;
+		std::partial_sort(ids.begin(), ids.begin() + range, ids.end(), [&](size_t l, size_t r)
+		{
+			return minimize ? list[l]->eval() < list[r]->eval() : list[l]->eval() > list[r]->eval();
+		});
+		return ids[random.index_rand(range)];
 	}
-	size_t SubPopulation::pbest_son_id(Random& random,bool minimize, Scalar prob)
+	size_t SubPopulation::pbest_parent_id(Random& random,bool minimize, Scalar prob) const
 	{
-		sort(minimize);
-		return size_t(random.uniform(size() * prob));
+		return pbest_id(m_parents, random, minimize, prob);
+	}
+	size_t SubPopulation::pbest_son_id(Random& random,bool minimize, Scalar prob) const
+	{
+		return pbest_id(m_sons, random, minimize, prob);
 	}
 
 	static bool sort_minimize(const Individual::SPtr& li, const Individual::SPtr& ri){ return li->eval() < ri->eval(); }
@@ -298,11 +327,15 @@ namespace Denn
 		std::swap(m_parents[ind_id], m_sons[ind_id]);
 	}
 	
+	//swap_list[i] = j  ->  the son j replaces the parent i
     void SubPopulation::swap(const std::vector<int>& swap_list)
 	{
 		for (size_t i = 0; i != size(); ++i)
-			if(swap_list[i] >= 0)
-				swap(swap_list[i]);
+		{
+			const int j = swap_list[i];
+			if (j == int(i))  swap(i);
+			else if (j >= 0)  m_parents[i]->copy_from(*m_sons[j]); //crowding: copy, a son can't be shared
+		}
 	}
 
 	void SubPopulation::swap_best(bool minimize)
@@ -354,7 +387,7 @@ namespace Denn
 	void SubPopulation::swap_best_no_double_list(std::vector<int>& swap_list,bool minimize) const
 	{
 		//list of swap
-		swap_best_list(swap_list);
+		swap_best_list(swap_list, minimize);
 		//factor
 		Scalar factor = std::pow( Scalar(0.1), m_sons[0]->array().size() );
 		//disable double swap
@@ -380,7 +413,7 @@ namespace Denn
 		swap_list.resize(size());
 		std::fill(swap_list.begin(),swap_list.end(),-1);
 		//swap
-		for (size_t i = 1; i < size(); ++i)
+		for (size_t i = 0; i < size(); ++i)
 		{
 			//search target
 			int target_i = 0;
@@ -438,6 +471,7 @@ namespace Denn
 		SubPopulation::SPtr new_pop{new SubPopulation()};
 		//set layer id/
 		new_pop->m_map = map();
+		new_pop->m_segments = segments();
 		//init
 		for(size_t i = 0;i != size(); ++i)
 		{ 
@@ -490,7 +524,7 @@ namespace Denn
 		for(size_t i = 0;i < size(); ++i)
 		for(size_t j = i+1;j < size(); ++j)
 		{
-			dist = distance(parents()[i]->array(),parents()[j]->array());
+			dist += distance(parents()[i]->array(),parents()[j]->array());
 		}
 		//retrun avg
 		return dist / (size()*(size()-1) / Scalar(2));

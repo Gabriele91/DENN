@@ -14,19 +14,22 @@ namespace Denn
 				Individual& output
 	  ) override
 		{
-			//elements
-			auto w_target = parent(id_target).array();
-			auto w_mutant = output.array();
-			//random i
-			size_t e_rand = random(id_target).index_rand(w_target.size());
-			//cross
-			for (decltype(w_target.size()) e = 0; e != w_target.size(); ++e)
+			//elements (n.b. references: array() returns a ColArray&, 'auto' would make a copy)
+			const ColArray& w_target = parent(id_target).array();
+			ColArray& w_mutant = output.array();
+			//as in DENN: one random index for each matrix of the network
+			for(const auto& seg : population().segments())
 			{
-				//crossover
-				//!(RandomIndices::random() < cr || e_rand == e)
-				if (e_rand != e && output.cr() <= random(id_target).uniform())
+				//random i
+				size_t e_rand = seg.m_offset + random(id_target).index_rand(seg.m_size);
+				//cross
+				for (size_t e = seg.m_offset; e != seg.m_offset + seg.m_size; ++e)
 				{
-					w_mutant(e) = w_target(e);
+					//!(RandomIndices::random() < cr || e_rand == e)
+					if (e_rand != e && output.cr() <= random(id_target).uniform())
+					{
+						w_mutant(e) = w_target(e);
+					}
 				}
 			}
 		}

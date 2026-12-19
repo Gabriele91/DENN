@@ -22,7 +22,9 @@ namespace Denn
 
 	Scalar Solver::loss_function_eval(Individual& i, size_t thread_id, bool training_phase) const
 	{
-		return 	(*loss_function())(*build_neural_network(i, thread_id), current_batch(), training_phase);
+		Scalar eval = (*loss_function())(*build_neural_network(i, thread_id), current_batch(), training_phase);
+		//safe, nan = worst (as in DENN)
+		return std::isnan(eval) ? loss_function_worst() : eval;
 	}
 	Scalar Solver::validation_function_eval(Individual& ind, size_t thread_id, bool training_phase) const
 	{
@@ -39,7 +41,9 @@ namespace Denn
 
 	Scalar Solver::loss_function_eval(NeuralNetwork& nn, bool training_phase) const
 	{
-		return 	(*loss_function())(nn, current_batch(), training_phase);
+		Scalar eval = (*loss_function())(nn, current_batch(), training_phase);
+		//safe, nan = worst (as in DENN)
+		return std::isnan(eval) ? loss_function_worst() : eval;
 	}
 	Scalar Solver::validation_function_eval(NeuralNetwork& nn, bool training_phase) const
 	{

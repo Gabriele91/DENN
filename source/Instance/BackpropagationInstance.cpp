@@ -190,6 +190,11 @@ namespace Denn
 						m_parameters.m_nesterov,
 						&random_engine()
 				);
+				//output loss (gradient) coherent with the loss function
+				const NeuralNetwork::OutputLoss output_loss = 
+					m_dataset->get_main_header_info().m_n_classes == 1
+					? NeuralNetwork::BINARY_CROSS_ENTROPY
+					: NeuralNetwork::MULTICLASS_CROSS_ENTROPY;
 				//for each batch
 				for (int epoch = 0; epoch < *m_parameters.m_generations; ++epoch)
 				{
@@ -199,7 +204,8 @@ namespace Denn
 					(
 						batch.features(),
 						batch.labels(),
-						sgd
+						sgd,
+						output_loss
 					);
 					//loss update
 					batch_eval = (*loss_function())(m_network, batch);

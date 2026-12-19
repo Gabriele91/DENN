@@ -105,6 +105,9 @@ namespace Denn
 
 		//info
 		const IndividualMap& map() const;
+		//segments of an individual: one for each matrix of the network (offset, size)
+		struct Segment { size_t m_offset; size_t m_size; };
+		const std::vector<Segment>& segments() const;
 
 		//vector operator
 		IndividualList& parents();
@@ -135,8 +138,8 @@ namespace Denn
 		size_t roulette_wheel_selection_son_id(Random& random,bool minimize = true) const;
 
 		//pbest
-		size_t pbest_parent_id(Random& random,bool minimize = true, Scalar prob=0.1);
-		size_t pbest_son_id(Random& random,bool minimize = true, Scalar prob=0.1);
+		size_t pbest_parent_id(Random& random,bool minimize = true, Scalar prob=0.1) const;
+		size_t pbest_son_id(Random& random,bool minimize = true, Scalar prob=0.1) const;
 
 		//sort
 		void sort(bool minimize = true);
@@ -165,6 +168,8 @@ namespace Denn
 	protected:
 		
 		IndividualMap  m_map;
+		std::vector<Segment> m_segments;
+		void build_segments(const NeuralNetwork& nnet);
 		IndividualList m_parents;
 		IndividualList m_sons;
 

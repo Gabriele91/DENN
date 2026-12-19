@@ -83,7 +83,7 @@ namespace Denn
 			//for each individual
             for (auto individual : parents) //for each parents
             {
-                promises.push_back(m_thpool->push_task([this, thread_random, individual, i_target]()
+                auto task = [this, thread_random, individual, i_target]()
                 {
                     //build fun
                     auto rand_weight = [=](Scalar weight) -> Scalar
@@ -95,12 +95,16 @@ namespace Denn
                     //init
                     individual->array() = individual->array().unaryExpr(rand_weight);
 					individual->eval() = loss_function_worst();
-                }));
+                };
+                //parallel or serial
+                if (m_thpool) promises.push_back(m_thpool->push_task(task));
+                else          task();
 				//next
 				++i_target;
             }
             //wait
             for (auto& p : promises) p.wait();
+            promises.clear();
         }
 		//methods
         for (SubPopulation::SPtr subpop : population())
@@ -221,14 +225,22 @@ namespace Denn
 			//subpop
 			for (size_t i = 0; i < subpop->size(); ++i)
 			{
-				m_promises.push_back(m_thpool->push_task([emethod, i, subpop]()
+				if (m_thpool)
+				{
+					m_promises.push_back(m_thpool->push_task([emethod, i, subpop]()
+					{
+						emethod->create_a_individual(i, *(*subpop)[i].son());
+					}));
+				}
+				else
 				{
 					emethod->create_a_individual(i, *(*subpop)[i].son());
-				}));
+				}
 			}
 		}
 		//wait
 		for (auto& promise : m_promises) promise.wait();
+		m_promises.clear();
 		//end 
 		for(auto emethod : m_e_methods)
 		{
@@ -270,6 +282,12 @@ namespace Denn
 		break;
 		}
 
+		//revalue the best of the best on the current batch (as in DENN),
+		//otherwise best.eval is a stale value computed on an old batch
+		if (!first && best.network && !*parameters().m_use_validation)
+		{
+			best.eval = loss_function_eval(best.network, false);
+		}
 		for (auto network : nets)
 		{
 			auto eval = *parameters().m_use_validation
