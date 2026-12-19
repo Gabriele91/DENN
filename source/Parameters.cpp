@@ -64,6 +64,12 @@ namespace Denn
             m_stats_output, "Path of statistics files (<path>/<name>.json)", { "-sdis"  }
         },
         ParameterInfo {
+            m_population_dump, "Path prefix of the population dumps (<prefix>_g<generation>.bin), empty = no dump", { "-pdump"  }
+        },
+        ParameterInfo {
+            m_population_dump_every, "Dump the population every n generations (0 = only at the end)", { "-pdumpe"  }
+        },
+        ParameterInfo {
             m_conet_build, "How to build the main network", { "-cbnet" },
             [this](Arguments& args) -> bool  
             { 
@@ -106,6 +112,9 @@ namespace Denn
             , { "string", GlobalSelectionNetwork::list_of_global_selectors() }
         },
         ParameterInfo {
+            m_conet_select_mean, "Add the network made by the mean of each sub population to the networks to choose", { "-cgmean" }
+        },
+        ParameterInfo {
             m_conet_update, "How to update the sub populations in a generation (sync or seq)", { "-cunet" },
             [this](Arguments& args) -> bool  
             { 
@@ -118,6 +127,9 @@ namespace Denn
                 return UpdateNetwork::exists(*m_conet_update);
             }
             , { "string", UpdateNetwork::list_of_updaters() }
+        },
+        ParameterInfo {
+            m_conet_incremental, "Incremental evaluation of the sub populations (only the part of the network changed by the sub population is computed)", { "-cinc" }
         },
         ParameterInfo {
             m_batch_size, "Batch size", { "-b" },
@@ -340,6 +352,25 @@ namespace Denn
                 return Scalar(0.0) <= *m_learning_rate;
             } 
         },
+        ParameterInfo{ 
+			m_weight_decay, "L2 penalty of DE (loss + weight_decay * mean(w^2) of the individual)", { "-wd"  },
+            [this](Arguments& args) -> bool 
+            {
+				m_weight_decay = args.get_double();
+                return Scalar(0.0) <= *m_weight_decay;
+            } 
+        },    
+        ParameterInfo{ 
+			m_restart_every, "Restart every n generations (0 = never): each sub population keeps its best, the others become best + noise (initial distribution, centered)", { "-rse"  }
+        },    
+        ParameterInfo{ 
+			m_restart_decay, "Scale of the restart noise, multiplied by this factor at each restart (1 = no decay)", { "-rsd"  },
+            [this](Arguments& args) -> bool 
+            {
+				m_restart_decay = args.get_double();
+                return Scalar(0.0) < *m_restart_decay;
+            } 
+        },    
         ParameterInfo{ 
 			m_decay, "Decay factor of backpropagation for each pass", { "-dbp"  },
             [this](Arguments& args) -> bool 

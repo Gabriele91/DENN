@@ -106,7 +106,11 @@ namespace Denn
 		//info
 		const IndividualMap& map() const;
 		//segments of an individual: one for each matrix of the network (offset, size)
-		struct Segment { size_t m_offset; size_t m_size; };
+		struct Segment
+		{
+			size_t m_offset;
+			size_t m_size;
+		};
 		const std::vector<Segment>& segments() const;
 
 		//vector operator

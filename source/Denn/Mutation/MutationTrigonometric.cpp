@@ -37,7 +37,7 @@ namespace Denn
 			const ColArray& x_b = nn_b.array();
 			const ColArray& x_c = nn_c.array();
 			output.array() = (x_a + x_b + x_c) / Scalar(3) + (p_b -p_a) * (x_a - x_b) + (p_c - p_b) * (x_b - x_c) + (p_a - p_c) * (x_c - x_a);
-			output.array() = output.array().unaryExpr(solver().clamp_function());
+			output.array() = output.array().cwiseMax(solver().clamp_min()).cwiseMin(solver().clamp_max());
         }
 	};
 	REGISTERED_MUTATION(Trigonometric, "trig")

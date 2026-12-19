@@ -52,13 +52,17 @@ namespace Denn
 		ReadOnly<bool>	                 m_stats_variance{ "stats_variance",   bool(false), true /* false? */ };
 		ReadOnly<bool>	                 m_stats_distance{ "stats_distance",   bool(false), true /* false? */ };
 		ReadOnly<std::string>            m_stats_output  { "stats_output",    "stats.json", true /* false? */ };
+		ReadOnly<std::string>            m_population_dump       { "population_dump",       "",        true };
+		ReadOnly<size_t>                 m_population_dump_every { "population_dump_every", size_t(0), true };
 
 
 		//coevo
 		ReadOnly<std::string>			 m_conet_build   { "conet_build", "best" };
 		ReadOnly<std::string>			 m_conet_split   { "conet_split", "matrix" };
 		ReadOnly<std::string>			 m_conet_select  { "conet_select", "best" };
+		ReadOnly<bool>					 m_conet_select_mean { "conet_select_mean", bool(false), true };
 		ReadOnly<std::string>			 m_conet_update  { "conet_update", "seq" };
+		ReadOnly<bool>					 m_conet_incremental { "conet_incremental", bool(true), true };
 		//DE
 		ReadOnly<Scalar>	             m_default_f     { "f_default",Scalar(1.0)   };
 		ReadOnly<Scalar>	             m_default_cr    { "cr_default",Scalar(1.0)   };
@@ -92,6 +96,9 @@ namespace Denn
 		//DE common info
 		ReadOnly<Scalar>	             m_clamp_max     { "clamp_max",  Scalar( 1.0) };
 		ReadOnly<Scalar>	             m_clamp_min     { "clamp_min",  Scalar(-1.0) };
+		ReadOnly<Scalar>	             m_weight_decay  { "weight_decay", Scalar(0.0) };
+		ReadOnly<size_t>	             m_restart_every { "restart_every", size_t(0) };
+		ReadOnly<Scalar>	             m_restart_decay { "restart_decay", Scalar(1.0) };
 		ReadOnly<size_t>	             m_threads_omp   { "threads_omp", size_t(2) };
 		ReadOnly<size_t>	             m_threads_pop   { "threads_pop", size_t(2) };
 		//type of DE

@@ -284,12 +284,18 @@ namespace Denn
 	//pbest (n.b. it does not sort the population: it is called by more threads at the same time)
 	static size_t pbest_id(const IndividualList& list, Random& random, bool minimize, Scalar prob)
 	{
-		if(!list.size()) return 0;
+		if (!list.size())
+		{
+			return 0;
+		}
 		//size of the range of the bests
 		size_t range = std::max<size_t>(1, std::min<size_t>(list.size(), size_t(list.size() * prob)));
 		//sort the indexs
 		std::vector<size_t> ids(list.size());
-		for(size_t i = 0; i != ids.size(); ++i) ids[i] = i;
+		for (size_t i = 0; i != ids.size(); ++i)
+		{
+			ids[i] = i;
+		}
 		std::partial_sort(ids.begin(), ids.begin() + range, ids.end(), [&](size_t l, size_t r)
 		{
 			return minimize ? list[l]->eval() < list[r]->eval() : list[l]->eval() > list[r]->eval();
@@ -333,8 +339,15 @@ namespace Denn
 		for (size_t i = 0; i != size(); ++i)
 		{
 			const int j = swap_list[i];
-			if (j == int(i))  swap(i);
-			else if (j >= 0)  m_parents[i]->copy_from(*m_sons[j]); //crowding: copy, a son can't be shared
+			if (j == int(i))
+			{
+				swap(i);
+			}
+			else if (j >= 0)
+			{
+				//crowding: copy, a son can't be shared
+				m_parents[i]->copy_from(*m_sons[j]);
+			}
 		}
 	}
 

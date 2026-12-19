@@ -35,7 +35,7 @@ namespace Denn
 				const size_t o = seg.m_offset, n = seg.m_size;
 				const ColArray& x_a = parent(rand_deck.get_random_id(id_target)).array();
 				const ColArray& x_b = parent(rand_deck.get_random_id(id_target)).array();
-				output.array().segment(o,n) = ( w_target.segment(o,n) + ((w_best.segment(o,n) - w_target.segment(o,n)) + (x_a.segment(o,n) - x_b.segment(o,n))) * output.f() ).unaryExpr(solver().clamp_function());
+				output.array().segment(o,n) = ( w_target.segment(o,n) + ((w_best.segment(o,n) - w_target.segment(o,n)) + (x_a.segment(o,n) - x_b.segment(o,n))) * output.f() ).cwiseMax(solver().clamp_min()).cwiseMin(solver().clamp_max());
 			}
 		}
 
@@ -105,7 +105,7 @@ namespace Denn
 				( 
 					w_target.segment(o,n) 
 				+ ((w_best.segment(o,n) - w_target.segment(o,n)) + (x_a.segment(o,n) - x_b->segment(o,n))) * output.f() 
-				).unaryExpr(solver().clamp_function());
+				).cwiseMax(solver().clamp_min()).cwiseMin(solver().clamp_max());
 			}
 		}
 

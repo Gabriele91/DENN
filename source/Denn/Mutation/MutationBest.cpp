@@ -32,7 +32,7 @@ namespace Denn
 				const size_t o = seg.m_offset, n = seg.m_size;
 				const ColArray& x_a = parent(rand_deck.get_random_id(id_best)).array();
 				const ColArray& x_b = parent(rand_deck.get_random_id(id_best)).array();
-				output.array().segment(o,n) = (x_best.segment(o,n) + (x_a.segment(o,n) - x_b.segment(o,n)) * output.f()).unaryExpr(solver().clamp_function());
+				output.array().segment(o,n) = (x_best.segment(o,n) + (x_a.segment(o,n) - x_b.segment(o,n)) * output.f()).cwiseMax(solver().clamp_min()).cwiseMin(solver().clamp_max());
 			}
 		}
 	};
@@ -68,7 +68,7 @@ namespace Denn
 				const ColArray& x_b = parent(rand_deck.get_random_id(id_best)).array();
 				const ColArray& x_c = parent(rand_deck.get_random_id(id_best)).array();
 				const ColArray& x_d = parent(rand_deck.get_random_id(id_best)).array();
-				output.array().segment(o,n) = (x_best.segment(o,n) + ((x_a.segment(o,n) - x_b.segment(o,n)) + (x_c.segment(o,n) - x_d.segment(o,n))) * output.f()).unaryExpr(solver().clamp_function());
+				output.array().segment(o,n) = (x_best.segment(o,n) + ((x_a.segment(o,n) - x_b.segment(o,n)) + (x_c.segment(o,n) - x_d.segment(o,n))) * output.f()).cwiseMax(solver().clamp_min()).cwiseMin(solver().clamp_max());
 			}
 		}
 	};

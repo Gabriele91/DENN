@@ -37,6 +37,8 @@ public:
 	const Population& population() const;
 	const EvolutionMethodList& evolution_methods() const;
 	const ClampFunction& clamp_function() const;
+	Scalar clamp_min() const;
+	Scalar clamp_max() const;
 
 	//performe selection
 	void performe_selection(SubPopulation& sub_pop, bool minimize=true) const;
@@ -96,8 +98,26 @@ protected:
 	//coevolution context (seq update)
 	size_t context_of(size_t subpop_id) const;
 	void   reeval_sub_population(size_t subpop_id);
+	//track the changes of the best of a sub population
+	struct BestTrack
+	{
+		size_t            id;
+		const Individual* ptr;
+		Scalar            eval;
+	};
+	BestTrack best_track(size_t subpop_id) const;
+	void      best_track_update(size_t subpop_id, const BestTrack& before);
+	//incremental evaluation
+	void   incremental_init();
+	size_t incremental_key() const;
+	void   incremental_update_cache();
+	bool   incremental_enabled(const Individual& ind) const;
+	Scalar incremental_eval(Individual& ind) const;
+	void   incremental_check(Individual& ind, size_t thread_id, Scalar eval) const;
 	//statistics
 	void execute_statistics(size_t pass, size_t sub_pass);
+	void execute_population_dump(size_t generation) const;
+	void execute_restart();
 	//load next batch
 	void loss_function_eval_all();
 	bool next_batch();
@@ -110,6 +130,8 @@ protected:
 	PopulationDescription neuron_sub_population();
 	//build network
 	NeuralNetwork::SPtr build_neural() const;
+	NeuralNetwork::SPtr build_mean_neural() const;
+	void refresh_mean_context();
 	NeuralNetwork::SPtr build_neural_network(Individual &i, size_t thread_id = 0) const;
 	//all nets
 	std::vector<NeuralNetwork::SPtr> build_line_np_neural() const;
@@ -142,6 +164,28 @@ protected:
 	//the context (versions of the bests of the others) used to evaluate its parents
 	std::vector<size_t> m_best_version;
 	std::vector<size_t> m_context_seen;
+	size_t              m_batch_version{0};
+	//incremental evaluation: plan of each sub population and cache of the context (network of the bests)
+	struct IncrementalPlan
+	{
+		bool   enabled{ false };
+		size_t layer{ 0 };          //the only layer changed by the sub population
+		std::vector<int> rows_w;    //units of the layer with changed weights
+		std::vector<int> rows_b;    //units of the layer with only the bias changed
+	};
+	std::unordered_map<const SubPopulation*, IncrementalPlan> m_inc_plans;
+	struct IncrementalCache
+	{
+		size_t key{ size_t(-1) };
+		NeuralNetwork::SPtr network;   //the network of the bests
+		std::vector<Matrix> outputs;   //output of each layer on the current batch
+	}
+	m_inc_cache;
+	bool m_inc_check{ false };         //debug: compare with the full evaluation
+	mutable std::mutex m_inc_check_mutex;
+	mutable Scalar m_inc_check_max_err{ 0 };
+	mutable Scalar m_inc_check_max_out_err{ 0 };
+	mutable Scalar m_inc_check_max_w_err{ 0 };
     //eval
 	Evaluation::SPtr m_loss_function;
 	Evaluation::SPtr m_validation_function;
@@ -158,6 +202,12 @@ protected:
 	//dataset
 	DataSetLoader*		  m_dataset_loader;
 	TestSetStream         m_dataset_batch;
+	//the validation set, read once (n.b. a read from a .gz file decompresses it from the start)
+	DataSetScalar         m_validation;
+	//number of restarts done (scale of the restart noise = restart_decay ^ m_restart_count)
+	size_t                m_restart_count{ 0 };
+	//mean build: the mean individual of each sub population (refreshed once per pass)
+	std::vector<Individual::SPtr> m_mean_individuals;
     //shell info
 	RuntimeOutput::SPtr   m_output;
 	//statistics info

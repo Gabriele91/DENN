@@ -38,7 +38,10 @@ namespace Denn
 	{
 		//size
 		size_t array_size = 0;
-		for(auto pair : *map()) array_size += pair.block_size(nn);
+		for (auto pair : *map())
+		{
+			array_size += pair.block_size(nn);
+		}
 		//init
 		m_weights.resize(array_size);
 		//copy all
@@ -50,7 +53,10 @@ namespace Denn
 	{
 		//size
 		size_t array_size = 0;
-		for(auto pair : *map()) array_size += pair.block_size(nn);
+		for (auto pair : *map())
+		{
+			array_size += pair.block_size(nn);
+		}
 		//init
 		m_weights.resize(array_size);
 		//copy all
@@ -99,6 +105,11 @@ namespace Denn
 
 	void Individual::no_0_weights()
 	{
+		//fast path: no weight near to 0 (the common case)
+		if ((array().abs() > SCALAR_EPS).all())
+		{
+			return;
+		}
 		array() = array().unaryExpr([](Scalar weight) -> Scalar
 		{ 			
 			const Scalar eps = SCALAR_EPS;

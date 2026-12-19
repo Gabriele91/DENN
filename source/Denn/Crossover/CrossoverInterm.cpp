@@ -17,12 +17,15 @@ namespace Denn
 			//n.b. references: array() returns a ColArray&, 'auto' would make a copy
 			const ColArray& w_target = parent(id_target).array();
 			ColArray& w_mutant = output.array();
-			//CROSS
-			for (decltype(w_target.size()) e = 0; e != w_target.size(); ++e)
+			//random factors in [0,1), one for each weight (a buffer for each thread)
+			static thread_local ColArray factors;
+			if (factors.size() != w_target.size())
 			{
-				Scalar factor = random(id_target).uniform();
-				w_mutant(e) = w_target(e) + factor * (w_mutant(e) - w_target(e));
+				factors.resize(w_target.size());
 			}
+			random(id_target).uniform01(factors.data(), size_t(factors.size()));
+			//CROSS
+			w_mutant = w_target + factors * (w_mutant - w_target);
 		}
 	};
 	REGISTERED_CROSSOVER(Interm, "interm")

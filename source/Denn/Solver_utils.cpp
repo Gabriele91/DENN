@@ -9,6 +9,14 @@ namespace Denn
 	const Population& Solver::population() const{ return *m_population; }
 	const EvolutionMethodList& Solver::evolution_methods() const{ return m_e_methods; }
 	const Solver::ClampFunction& Solver::clamp_function() const{ return m_clamp_function;  }
+	Scalar Solver::clamp_min() const
+	{
+		return *parameters().m_clamp_min;
+	}
+	Scalar Solver::clamp_max() const
+	{
+		return *parameters().m_clamp_max;
+	}
 	Random& Solver::random(size_t i) const{ return m_population_random[i]; }
 	Random& Solver::random() const{ return m_main_random; }
 	size_t Solver::global_slot(const SubPopulation& subpop, size_t i) const
@@ -22,19 +30,39 @@ namespace Denn
 	bool Solver::next_batch()
 	{
 		m_dataset_batch.read_batch();
+		++m_batch_version;
 		return true;
 	}
 
 	Scalar Solver::loss_function_eval(Individual& i, size_t thread_id, bool training_phase) const
 	{
-		Scalar eval = (*loss_function())(*build_neural_network(i, thread_id), current_batch(), training_phase);
+		Scalar eval;
+		if (incremental_enabled(i))
+		{
+			eval = incremental_eval(i);
+			//debug: compare with the full evaluation
+			if (m_inc_check)
+			{
+				incremental_check(i, thread_id, eval);
+			}
+		}
+		else
+		{
+			eval = (*loss_function())(*build_neural_network(i, thread_id), current_batch(), training_phase);
+		}
+		//L2 penalty on the weights of the individual 
+		//(n.b. with a sub population it is its block: the rest of the network is the same for all)
+		const Scalar weight_decay = *parameters().m_weight_decay;
+		if (weight_decay > Scalar(0))
+		{
+			eval += weight_decay * i.array().square().mean();
+		}
 		//safe, nan = worst (as in DENN)
 		return std::isnan(eval) ? loss_function_worst() : eval;
 	}
 	Scalar Solver::validation_function_eval(Individual& ind, size_t thread_id, bool training_phase) const
 	{
-		DataSetScalar validation;
-		m_dataset_loader->read_validation(validation);
+		const DataSetScalar& validation = m_validation;
 		return 	(*validation_function())(*build_neural_network(ind, thread_id), validation, training_phase);
 	}
 	Scalar Solver::test_function_eval(Individual& ind, size_t thread_id, bool training_phase) const
@@ -52,8 +80,7 @@ namespace Denn
 	}
 	Scalar Solver::validation_function_eval(NeuralNetwork& nn, bool training_phase) const
 	{
-		DataSetScalar validation;
-		m_dataset_loader->read_validation(validation);
+		const DataSetScalar& validation = m_validation;
 		return 	(*validation_function())(nn, validation, training_phase);
 	}
 	Scalar Solver::test_function_eval(NeuralNetwork& nn, bool training_phase) const

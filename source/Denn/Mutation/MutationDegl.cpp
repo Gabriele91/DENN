@@ -67,7 +67,7 @@ namespace Denn
 				w_final_array[i] = Denn::lerp(w_l_m_array[i], w_g_m_array[i], scalar_weight);
 
 			//clamp
-			output.array() = output.array().unaryExpr(solver().clamp_function());
+			output.array() = output.array().cwiseMax(solver().clamp_min()).cwiseMin(solver().clamp_max());
 		}
 	};
 	REGISTERED_MUTATION(DEGL, "degl")

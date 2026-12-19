@@ -102,12 +102,13 @@ public:
 		BN_ROULETTE,
 		BN_RANDOM,
 		BN_LINE,
+		BN_MEAN,
 		BN_SIZE
 	};
 
 	static std::vector<std::string> list_of_builders()
 	{
-		return { "best", "pbest", "roulette", "random", "line" };
+		return { "best", "pbest", "roulette", "random", "line", "mean" };
 	}
 
 	static std::string names_of_builders(const std::string& sep = ", ")
